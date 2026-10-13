@@ -35,8 +35,15 @@ define([
         ProjectInterface.call(this, projectId, storage, mainLogger, gmeConfig);
 
         // Functions defined in ProjectInterface
-        this.makeCommit = function (branchName, parents, rootHash, coreObjects, msg, callback) {
-            return Q.ninvoke(storage, 'makeCommit', self.projectId, branchName, parents, rootHash, coreObjects, msg)
+        this.makeCommit = function (branchName, parents, rootHash, coreObjects, msg, mergeOrCallback, callback) {
+            var merge = null;
+            if (typeof mergeOrCallback === 'function') {
+                callback = mergeOrCallback;
+            } else if (mergeOrCallback && typeof mergeOrCallback === 'object') {
+                merge = mergeOrCallback;
+            }
+            return Q.ninvoke(storage, 'makeCommit', self.projectId, branchName, parents, rootHash, coreObjects, msg,
+                merge)
                 .nodeify(callback);
         };
 
