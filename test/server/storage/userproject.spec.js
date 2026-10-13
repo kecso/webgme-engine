@@ -170,6 +170,44 @@ describe('UserProject', function () {
             .nodeify(done);
     });
 
+    it('should hash merge extension into createCommitObject / makeCommit', function (done) {
+        var mergeExt = {
+                cost: {
+                    parents: ['#a', '#b'],
+                    authors: {mine: 'alice', theirs: 'bob'},
+                    dropped: [{op: {kind: 'set'}, side: 'theirs', user: 'bob'}]
+                },
+                resolutions: [{conflictId: 'c0', choice: 'mine'}]
+            },
+            withoutMerge = project.createCommitObject(
+                [importResult.commitHash],
+                importResult.rootHash,
+                null,
+                'plain'
+            ),
+            withMerge = project.createCommitObject(
+                [importResult.commitHash],
+                importResult.rootHash,
+                null,
+                'plain',
+                mergeExt
+            );
+
+        expect(withMerge.merge).to.deep.equal(mergeExt);
+        expect(withMerge._id).to.not.equal(withoutMerge._id);
+
+        project.makeCommit(null, [importResult.commitHash], importResult.rootHash, {},
+            'merge commit', mergeExt)
+            .then(function (result) {
+                expect(result.hash).to.equal(withMerge._id);
+                return project.loadObject(result.hash);
+            })
+            .then(function (commitObj) {
+                expect(commitObj.merge).to.deep.equal(mergeExt);
+            })
+            .nodeify(done);
+    });
+
     it('should getCommonAncestorCommit', function (done) {
         project.makeCommit(null, [importResult.commitHash], importResult.rootHash, {}, 'commonAns')
             .then(function (result) {

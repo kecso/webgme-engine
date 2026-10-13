@@ -61,7 +61,7 @@ function UserProject(dbProject, storage, mainLogger, gmeConfig) {
     };
 
     // Helper functions
-    this.createCommitObject = function (parents, rootHash, user, msg) {
+    this.createCommitObject = function (parents, rootHash, user, msg, merge) {
         user = user || self.userName || 'n/a';
         msg = msg || 'n/a';
 
@@ -74,7 +74,14 @@ function UserProject(dbProject, storage, mainLogger, gmeConfig) {
                 type: CONSTANTS.COMMIT_TYPE,
                 __v: CONSTANTS.VERSION
             },
-            commitHash = '#' + generateKey(commitObj, gmeConfig);
+            commitHash;
+
+        // Allow-list: persist Aim 1 merge.cost / resolutions on merge commits (IR K1).
+        if (merge && typeof merge === 'object') {
+            commitObj.merge = merge;
+        }
+
+        commitHash = '#' + generateKey(commitObj, gmeConfig);
 
         commitObj[CONSTANTS.MONGO_ID] = commitHash;
 
@@ -82,17 +89,26 @@ function UserProject(dbProject, storage, mainLogger, gmeConfig) {
     };
 
     // Functions defined in ProjectInterface
-    this.makeCommit = function (branchName, parents, rootHash, coreObjects, msg, callback) {
+    this.makeCommit = function (branchName, parents, rootHash, coreObjects, msg, mergeOrCallback, callback) {
         var self = this,
             keys = Object.keys(coreObjects),
-            data = {
-                username: self.userName,
-                projectId: self.projectId,
-                commitObject: self.createCommitObject(parents, rootHash, null, msg),
-                coreObjects: {},
-                changedNodes: null
-            },
+            merge = null,
+            data,
             i;
+
+        if (typeof mergeOrCallback === 'function') {
+            callback = mergeOrCallback;
+        } else if (mergeOrCallback && typeof mergeOrCallback === 'object') {
+            merge = mergeOrCallback;
+        }
+
+        data = {
+            username: self.userName,
+            projectId: self.projectId,
+            commitObject: self.createCommitObject(parents, rootHash, null, msg, merge),
+            coreObjects: {},
+            changedNodes: null
+        };
 
         for (i = 0; i < keys.length; i += 1) {
             if (UTIL.coreObjectHasOldAndNewData(coreObjects[keys[i]])) {
