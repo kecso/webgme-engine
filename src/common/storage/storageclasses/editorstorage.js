@@ -419,12 +419,14 @@ define([
             return deferred.promise.nodeify(callback);
         };
 
-        this.makeCommit = function (projectId, branchName, parents, rootHash, coreObjects, msg, callback) {
+        this.makeCommit = function (projectId, branchName, parents, rootHash, coreObjects, msg, mergeOrCallback,
+                                    callback) {
             var project = projects[projectId],
                 branch,
                 commitId,
                 commitCallback,
                 persistQueueElement = {},
+                merge = null,
                 commitData = {
                     rootHash: rootHash,
                     projectId: projectId,
@@ -434,6 +436,12 @@ define([
                 },
                 keys = Object.keys(coreObjects),
                 i;
+
+            if (typeof mergeOrCallback === 'function') {
+                callback = mergeOrCallback;
+            } else if (mergeOrCallback && typeof mergeOrCallback === 'object') {
+                merge = mergeOrCallback;
+            }
 
             //handling patch object creation
             // console.time('patch-computation');
@@ -466,7 +474,7 @@ define([
 
             // console.timeEnd('getChangedNodes');
 
-            commitData.commitObject = self._getCommitObject(projectId, parents, commitData.rootHash, msg);
+            commitData.commitObject = self._getCommitObject(projectId, parents, commitData.rootHash, msg, merge);
 
             if (project) {
                 project.insertObject(commitData.commitObject);
@@ -790,7 +798,7 @@ define([
             }
         };
 
-        this._getCommitObject = function (projectId, parents, rootHash, msg) {
+        this._getCommitObject = function (projectId, parents, rootHash, msg, merge) {
             msg = msg || 'n/a';
             var commitObj = {
                     root: rootHash,
@@ -801,7 +809,14 @@ define([
                     type: CONSTANTS.COMMIT_TYPE,
                     __v: CONSTANTS.VERSION
                 },
-                commitHash = '#' + generateKey(commitObj, gmeConfig);
+                commitHash;
+
+            // Allow-list: Aim 1 merge extension (cost / resolutions) hashed into _id (IR K1).
+            if (merge && typeof merge === 'object') {
+                commitObj.merge = merge;
+            }
+
+            commitHash = '#' + generateKey(commitObj, gmeConfig);
 
             commitObj[CONSTANTS.MONGO_ID] = commitHash;
 
