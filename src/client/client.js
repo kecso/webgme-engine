@@ -1614,17 +1614,32 @@ define([
             });
         };
 
-        this.finalizeMerge = function (callback) {
+        this.finalizeMerge = function (opts, callback) {
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            opts = opts || {};
             if (!state.core) {
                 callback(new Error('finalizeMerge invoked without active core'));
                 return;
             }
             state.core.finalizeMerge(function (err, res) {
+                var persisted,
+                    savedReadOnly = state.diffMerge.savedReadOnly;
+
                 if (err) {
                     callback(err);
                     return;
                 }
-                exitDiffMergeMode(false, function (err2) {
+                persisted = state.core.persist(res.root);
+                res.rootHash = persisted.rootHash;
+                res.persisted = persisted;
+                state.diffMerge.active = false;
+                state.diffMerge.savedRootHash = null;
+                state.diffMerge.savedCommitHash = null;
+                state.readOnlyProject = savedReadOnly;
+                loading(persisted.rootHash, null, null, function (err2) {
                     callback(err2 || null, err2 ? null : res);
                 });
             });
