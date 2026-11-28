@@ -284,6 +284,122 @@ define(['common/core/core', 'q'], function (Core, Q) {
 
             return deferred.promise.nodeify(callback);
         };
+
+        var initDiffSessionOrg = this.initDiffSession;
+        this.initDiffSession = function (baseRoot, targetRoot, opts, callback) {
+            var deferred = Q.defer();
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            initDiffSessionOrg(baseRoot, targetRoot, opts || {}, function (err, res) {
+                if (err) {
+                    deferred.reject(err instanceof Error ? err : new Error(err));
+                } else {
+                    deferred.resolve(res);
+                }
+            });
+            return deferred.promise.nodeify(callback);
+        };
+
+        var initMergeSessionOrg = this.initMergeSession;
+        this.initMergeSession = function (ancestorRoot, mineRoot, theirsRoot, opts, callback) {
+            var deferred = Q.defer();
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            initMergeSessionOrg(ancestorRoot, mineRoot, theirsRoot, opts || {}, function (err, res) {
+                if (err) {
+                    deferred.reject(err instanceof Error ? err : new Error(err));
+                } else {
+                    deferred.resolve(res);
+                }
+            });
+            return deferred.promise.nodeify(callback);
+        };
+
+        var initDiffMergeSessionOrg = this.initDiffMergeSession;
+        this.initDiffMergeSession = function (roots, opts, callback) {
+            var deferred = Q.defer();
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            initDiffMergeSessionOrg(roots, opts || {}, function (err, res) {
+                if (err) {
+                    deferred.reject(err instanceof Error ? err : new Error(err));
+                } else {
+                    deferred.resolve(res);
+                }
+            });
+            return deferred.promise.nodeify(callback);
+        };
+
+        var loadConflictingNodesOrg = this.loadConflictingNodes;
+        this.loadConflictingNodes = function (node, callback) {
+            var deferred = Q.defer();
+            loadConflictingNodesOrg(node, function (err, res) {
+                if (err) {
+                    deferred.reject(err instanceof Error ? err : new Error(err));
+                } else {
+                    deferred.resolve(res);
+                }
+            });
+            return deferred.promise.nodeify(callback);
+        };
+
+        var resolveConflictOrg = this.resolveConflict;
+        this.resolveConflict = function (conflictId, choice, callback) {
+            var deferred = Q.defer();
+            resolveConflictOrg(conflictId, choice, function (err, res) {
+                if (err) {
+                    deferred.reject(err instanceof Error ? err : new Error(err));
+                } else {
+                    deferred.resolve(res);
+                }
+            });
+            return deferred.promise.nodeify(callback);
+        };
+
+        var unresolveConflictOrg = this.unresolveConflict;
+        this.unresolveConflict = function (conflictId, callback) {
+            var deferred = Q.defer();
+            unresolveConflictOrg(conflictId, function (err, res) {
+                if (err) {
+                    deferred.reject(err instanceof Error ? err : new Error(err));
+                } else {
+                    deferred.resolve(res);
+                }
+            });
+            return deferred.promise.nodeify(callback);
+        };
+
+        var setMergePerspectiveOrg = this.setMergePerspective;
+        this.setMergePerspective = function (perspective, callback) {
+            var deferred = Q.defer();
+            setMergePerspectiveOrg(perspective, function (err, res) {
+                if (err) {
+                    deferred.reject(err instanceof Error ? err : new Error(err));
+                } else {
+                    deferred.resolve(res);
+                }
+            });
+            return deferred.promise.nodeify(callback);
+        };
+
+        var finalizeMergeOrg = this.finalizeMerge;
+        this.finalizeMerge = function (callback) {
+            var deferred = Q.defer();
+            finalizeMergeOrg(function (err, res) {
+                if (err) {
+                    deferred.reject(err instanceof Error ? err : new Error(err));
+                } else {
+                    deferred.resolve(res);
+                }
+            });
+            return deferred.promise.nodeify(callback);
+        };
     }
 
     CoreQ.prototype = Object.create(Core.prototype);

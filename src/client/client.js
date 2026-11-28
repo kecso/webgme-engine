@@ -88,6 +88,12 @@ define([
                     commitHash: null,
                     changedNodes: null,
                     next: null
+                },
+                diffMerge: {
+                    active: false,
+                    savedReadOnly: false,
+                    savedRootHash: null,
+                    savedCommitHash: null
                 }
 
             },
@@ -1365,6 +1371,263 @@ define([
 
         this.isReadOnly = function () {
             return state.viewer || state.readOnlyProject;
+        };
+
+        // ------------------------------------------------------------------
+        // Diff / Merge Session & Annotation Control (AnnotateDiffMergeCore)
+        // ------------------------------------------------------------------
+        function resolveRefToRootNode(ref, callback) {
+            if (!state.core || !state.project) {
+                callback(new Error('No open project/core.'));
+                return;
+            }
+            if (ref && typeof ref === 'object' && state.core.isValidNode(ref)) {
+                callback(null, ref);
+                return;
+            }
+            if (typeof ref !== 'string') {
+                callback(new Error('Invalid branch, commit, or root reference.'));
+                return;
+            }
+
+            function loadFromHashOrCommit(hash) {
+                if (!hash) {
+                    callback(new Error('Unable to resolve reference: ' + ref));
+                    return;
+                }
+                state.project.loadObject(hash, function (err, obj) {
+                    if (err || !obj) {
+                        callback(err || new Error('Object not found: ' + hash));
+                        return;
+                    }
+                    if (obj.type === 'commit' && obj.root) {
+                        state.core.loadRoot(obj.root, callback);
+                    } else {
+                        state.core.loadRoot(hash, callback);
+                    }
+                });
+            }
+
+            if (ref.indexOf('#') === 0) {
+                loadFromHashOrCommit(ref);
+                return;
+            }
+
+            storage.getBranches(state.project.projectId, function (err, branches) {
+                if (err) {
+                    callback(err);
+                    return;
+                }
+                if (!branches || !branches[ref]) {
+                    callback(new Error('Branch does not exist: ' + ref));
+                    return;
+                }
+                loadFromHashOrCommit(branches[ref]);
+            });
+        }
+
+        function enterDiffMergeMode(rootToken, callback) {
+            if (!state.diffMerge.active) {
+                state.diffMerge.active = true;
+                state.diffMerge.savedReadOnly = state.readOnlyProject;
+                state.diffMerge.savedRootHash = state.rootHash;
+                state.diffMerge.savedCommitHash = state.commitHash;
+            }
+            state.readOnlyProject = true;
+            loading(rootToken, null, null, callback);
+        }
+
+        function exitDiffMergeMode(reloadSaved, callback) {
+            var savedRoot = state.diffMerge.savedRootHash,
+                savedCommit = state.diffMerge.savedCommitHash,
+                savedReadOnly = state.diffMerge.savedReadOnly;
+
+            if (state.core && typeof state.core.closeDiffMergeSession === 'function') {
+                state.core.closeDiffMergeSession();
+            }
+            state.diffMerge.active = false;
+            state.diffMerge.savedRootHash = null;
+            state.diffMerge.savedCommitHash = null;
+            state.readOnlyProject = savedReadOnly;
+
+            if (reloadSaved && savedRoot) {
+                loading(savedRoot, savedCommit, null, callback);
+            } else {
+                callback(null);
+            }
+        }
+
+        this.startDiff = function (baseRef, targetRef, opts, callback) {
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            opts = opts || {};
+            if (!state.core || !state.project) {
+                callback(new Error('startDiff invoked without open project'));
+                return;
+            }
+            resolveRefToRootNode(baseRef, function (err, baseRoot) {
+                if (err) {
+                    callback(err);
+                    return;
+                }
+                resolveRefToRootNode(targetRef, function (err2, targetRoot) {
+                    if (err2) {
+                        callback(err2);
+                        return;
+                    }
+                    state.core.initDiffSession(baseRoot, targetRoot, opts, function (err3, res) {
+                        if (err3) {
+                            callback(err3);
+                            return;
+                        }
+                        enterDiffMergeMode(res.rootHash, function (err4) {
+                            callback(err4 || null, err4 ? null : res);
+                        });
+                    });
+                });
+            });
+        };
+
+        this.startMerge = function (ancestorRef, mineRef, theirsRef, opts, callback) {
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            opts = opts || {};
+            if (!state.core || !state.project) {
+                callback(new Error('startMerge invoked without open project'));
+                return;
+            }
+            resolveRefToRootNode(ancestorRef, function (err, ancestorRoot) {
+                if (err) {
+                    callback(err);
+                    return;
+                }
+                resolveRefToRootNode(mineRef, function (err2, mineRoot) {
+                    if (err2) {
+                        callback(err2);
+                        return;
+                    }
+                    resolveRefToRootNode(theirsRef, function (err3, theirsRoot) {
+                        if (err3) {
+                            callback(err3);
+                            return;
+                        }
+                        state.core.initMergeSession(ancestorRoot, mineRoot, theirsRoot, opts,
+                            function (err4, res) {
+                                if (err4) {
+                                    callback(err4);
+                                    return;
+                                }
+                                enterDiffMergeMode(res.rootHash, function (err5) {
+                                    callback(err5 || null, err5 ? null : res);
+                                });
+                            });
+                    });
+                });
+            });
+        };
+
+        this.endDiffMerge = function (callback) {
+            exitDiffMergeMode(true, callback);
+        };
+
+        this.isDiffMergeActive = function () {
+            return Boolean(state.core && state.core.isDiffMergeActive());
+        };
+
+        this.getDiffMergeMode = function () {
+            return state.core ? state.core.getDiffMergeMode() : null;
+        };
+
+        this.getMergePerspective = function () {
+            return state.core ? state.core.getMergePerspective() : null;
+        };
+
+        this.getAllConflicts = function () {
+            return state.core ? state.core.getAllConflicts() : [];
+        };
+
+        this.getMergeCost = function () {
+            return state.core ? state.core.getMergeCost() : null;
+        };
+
+        this.getConflictCascadePreview = function (conflictId, choice) {
+            if (!state.core) {
+                return {
+                    allowed: false,
+                    autoResolvedIds: [],
+                    droppedOpsCount: 0,
+                    droppedSummaries: []
+                };
+            }
+            return state.core.getConflictCascadePreview(conflictId, choice);
+        };
+
+        this.resolveConflict = function (conflictId, choice, callback) {
+            if (!state.core) {
+                callback(new Error('resolveConflict invoked without active core'));
+                return;
+            }
+            state.core.resolveConflict(conflictId, choice, function (err, res) {
+                if (err) {
+                    callback(err);
+                    return;
+                }
+                loading(res.rootHash, null, null, function (err2) {
+                    callback(err2 || null, err2 ? null : res);
+                });
+            });
+        };
+
+        this.unresolveConflict = function (conflictId, callback) {
+            if (!state.core) {
+                callback(new Error('unresolveConflict invoked without active core'));
+                return;
+            }
+            state.core.unresolveConflict(conflictId, function (err, res) {
+                if (err) {
+                    callback(err);
+                    return;
+                }
+                loading(res.rootHash, null, null, function (err2) {
+                    callback(err2 || null, err2 ? null : res);
+                });
+            });
+        };
+
+        this.setMergePerspective = function (perspective, callback) {
+            if (!state.core) {
+                callback(new Error('setMergePerspective invoked without active core'));
+                return;
+            }
+            state.core.setMergePerspective(perspective, function (err, res) {
+                if (err) {
+                    callback(err);
+                    return;
+                }
+                loading(res.rootHash, null, null, function (err2) {
+                    callback(err2 || null, err2 ? null : res);
+                });
+            });
+        };
+
+        this.finalizeMerge = function (callback) {
+            if (!state.core) {
+                callback(new Error('finalizeMerge invoked without active core'));
+                return;
+            }
+            state.core.finalizeMerge(function (err, res) {
+                if (err) {
+                    callback(err);
+                    return;
+                }
+                exitDiffMergeMode(false, function (err2) {
+                    callback(err2 || null, err2 ? null : res);
+                });
+            });
         };
 
         this.getProjectAccess = function () {
