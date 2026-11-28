@@ -654,6 +654,71 @@ define([], function () {
         return this._storeNode(this._state.core.getLibraryRoot(this._state.nodes[this._id].node, name));
     };
 
+    // Diff/Merge Annotation getters (100% synchronous, aligned with Core)
+    GMENode.prototype.getDiffStatus = function () {
+        return this._state.core.getDiffStatus(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getDiffAttribution = function () {
+        return this._state.core.getDiffAttribution(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getSubtreeDiffSummary = function () {
+        return this._state.core.getSubtreeDiffSummary(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getMoveInfo = function () {
+        return this._state.core.getMoveInfo(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getAttributeDiff = function (name) {
+        return this._state.core.getAttributeDiff(this._state.nodes[this._id].node, name);
+    };
+
+    GMENode.prototype.getChangedAttributeNames = function () {
+        return this._state.core.getChangedAttributeNames(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getRegistryDiff = function (name) {
+        return this._state.core.getRegistryDiff(this._state.nodes[this._id].node, name);
+    };
+
+    GMENode.prototype.getChangedRegistryNames = function () {
+        return this._state.core.getChangedRegistryNames(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getPointerDiff = function (name) {
+        return this._state.core.getPointerDiff(this._state.nodes[this._id].node, name);
+    };
+
+    GMENode.prototype.getChangedPointerNames = function () {
+        return this._state.core.getChangedPointerNames(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getSetDiff = function (setName) {
+        return this._state.core.getSetDiff(this._state.nodes[this._id].node, setName);
+    };
+
+    GMENode.prototype.getChangedSetNames = function () {
+        return this._state.core.getChangedSetNames(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getMetaDiff = function (family) {
+        return this._state.core.getMetaDiff(this._state.nodes[this._id].node, family);
+    };
+
+    GMENode.prototype.getChangedMetaFamilies = function () {
+        return this._state.core.getChangedMetaFamilies(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getConflicts = function () {
+        return this._state.core.getConflicts(this._state.nodes[this._id].node);
+    };
+
+    GMENode.prototype.getConflictingNodeIds = function () {
+        return this._state.core.getConflictingNodePaths(this._state.nodes[this._id].node);
+    };
+
 
     // GetNode from another node...
     GMENode.prototype.getNode = function (id) {

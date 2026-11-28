@@ -154,7 +154,8 @@ define([
     'use strict';
 
     var isValidNode,
-        isValidPath;
+        isValidPath,
+        RegisteredAnnotateDiffMergeCore = null;
 
     function ensureType(input, nameOfInput, type, isAsync) {
         var error;
@@ -356,7 +357,8 @@ define([
     function Core(project, options) {
         var core,
             coreLayers = [],
-            mergeHostedPointers = options && options.mergeHostedPointers === true;
+            mergeHostedPointers = options && options.mergeHostedPointers === true,
+            AnnotateLayer = (options && options.annotateDiffMergeCore) || RegisteredAnnotateDiffMergeCore;
 
         coreLayers.push(CoreRel);
         coreLayers.push(NullPtr);
@@ -374,6 +376,9 @@ define([
             coreLayers.push(CoreHostedPointers);
         } else {
             coreLayers.push(CoreDiff);
+            if (AnnotateLayer) {
+                coreLayers.push(CoreHostedPointers);
+            }
         }
 
         coreLayers.push(TreeLoader);
@@ -389,6 +394,10 @@ define([
         core = coreLayers.reduce(function (inner, Class) {
             return new Class(inner, options);
         }, new CoreTree(project, options));
+
+        if (AnnotateLayer) {
+            core = new AnnotateLayer(core, options);
+        }
 
         isValidNode = core.isValidNode;
         isValidPath = core.isValidPath;
@@ -4810,8 +4819,335 @@ define([
             return core.isValidNewChild(parentNode, baseNode);
         };
 
+        // ------------------------------------------------------------------
+        // AnnotateDiffMergeCore surface (dormant no-op when no layer/session)
+        // ------------------------------------------------------------------
+        function getEmptyPropDiff(subcategory, name) {
+            return {
+                subcategory: subcategory,
+                propertyId: name,
+                status: 'unchanged',
+                before: undefined,
+                after: undefined,
+                mine: undefined,
+                theirs: undefined,
+                authors: {},
+                conflictId: null,
+                vizHint: null
+            };
+        }
+
+        this.isDiffMergeActive = function () {
+            return typeof core.isDiffMergeActive === 'function' ? core.isDiffMergeActive() : false;
+        };
+
+        this.getDiffMergeMode = function () {
+            return typeof core.getDiffMergeMode === 'function' ? core.getDiffMergeMode() : null;
+        };
+
+        this.getMergePerspective = function () {
+            return typeof core.getMergePerspective === 'function' ? core.getMergePerspective() : null;
+        };
+
+        this.getDiffMergeRootHash = function () {
+            return typeof core.getDiffMergeRootHash === 'function' ? core.getDiffMergeRootHash() : null;
+        };
+
+        this.closeDiffMergeSession = function () {
+            if (typeof core.closeDiffMergeSession === 'function') {
+                core.closeDiffMergeSession();
+            }
+        };
+
+        this.initDiffSession = function (baseRoot, targetRoot, opts, callback) {
+            var error;
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            ensureType(callback, 'callback', 'function');
+            error = ensureNode(baseRoot, 'baseRoot', true);
+            error = error || ensureNode(targetRoot, 'targetRoot', true);
+            if (error) {
+                callback(error);
+                return;
+            }
+            if (typeof core.initDiffSession !== 'function') {
+                callback(new CoreIllegalOperationError('AnnotateDiffMergeCore is not registered on Core.'));
+                return;
+            }
+            core.initDiffSession(baseRoot, targetRoot, opts || {}, callback);
+        };
+
+        this.initMergeSession = function (ancestorRoot, mineRoot, theirsRoot, opts, callback) {
+            var error;
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            ensureType(callback, 'callback', 'function');
+            error = ensureNode(ancestorRoot, 'ancestorRoot', true);
+            error = error || ensureNode(mineRoot, 'mineRoot', true);
+            error = error || ensureNode(theirsRoot, 'theirsRoot', true);
+            if (error) {
+                callback(error);
+                return;
+            }
+            if (typeof core.initMergeSession !== 'function') {
+                callback(new CoreIllegalOperationError('AnnotateDiffMergeCore is not registered on Core.'));
+                return;
+            }
+            core.initMergeSession(ancestorRoot, mineRoot, theirsRoot, opts || {}, callback);
+        };
+
+        this.initDiffMergeSession = function (roots, opts, callback) {
+            var error;
+            if (typeof opts === 'function') {
+                callback = opts;
+                opts = {};
+            }
+            ensureType(callback, 'callback', 'function');
+            error = ensureType(roots, 'roots', 'object', true);
+            if (error) {
+                callback(error);
+                return;
+            }
+            if (typeof core.initDiffMergeSession !== 'function') {
+                callback(new CoreIllegalOperationError('AnnotateDiffMergeCore is not registered on Core.'));
+                return;
+            }
+            core.initDiffMergeSession(roots, opts || {}, callback);
+        };
+
+        this.getDiffStatus = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getDiffStatus === 'function' ? core.getDiffStatus(node) : 'unchanged';
+        };
+
+        this.getDiffAttribution = function (node) {
+            ensureNode(node, 'node');
+            if (typeof core.getDiffAttribution === 'function') {
+                return core.getDiffAttribution(node);
+            }
+            return {
+                status: 'unchanged',
+                sides: [],
+                authors: {},
+                deletedBy: null,
+                shadowOf: null,
+                originalPath: null
+            };
+        };
+
+        this.getSubtreeDiffSummary = function (node) {
+            ensureNode(node, 'node');
+            if (typeof core.getSubtreeDiffSummary === 'function') {
+                return core.getSubtreeDiffSummary(node);
+            }
+            return {
+                directConflicts: 0,
+                descendantConflicts: 0,
+                softViolations: 0,
+                addedDescendants: 0,
+                modifiedDescendants: 0,
+                deletedDescendants: 0,
+                droppedCount: 0
+            };
+        };
+
+        this.getMoveInfo = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getMoveInfo === 'function' ? core.getMoveInfo(node) : null;
+        };
+
+        this.getAttributeDiff = function (node, name) {
+            ensureNode(node, 'node');
+            ensureType(name, 'name', 'string');
+            if (typeof core.getAttributeDiff === 'function') {
+                return core.getAttributeDiff(node, name);
+            }
+            return getEmptyPropDiff('attribute', name);
+        };
+
+        this.getChangedAttributeNames = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getChangedAttributeNames === 'function' ?
+                core.getChangedAttributeNames(node) : [];
+        };
+
+        this.getRegistryDiff = function (node, name) {
+            ensureNode(node, 'node');
+            ensureType(name, 'name', 'string');
+            if (typeof core.getRegistryDiff === 'function') {
+                return core.getRegistryDiff(node, name);
+            }
+            return getEmptyPropDiff('registry', name);
+        };
+
+        this.getChangedRegistryNames = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getChangedRegistryNames === 'function' ?
+                core.getChangedRegistryNames(node) : [];
+        };
+
+        this.getPointerDiff = function (node, name) {
+            ensureNode(node, 'node');
+            ensureType(name, 'name', 'string');
+            if (typeof core.getPointerDiff === 'function') {
+                return core.getPointerDiff(node, name);
+            }
+            return getEmptyPropDiff(name === 'base' ? 'prototypeChange' : 'target', name);
+        };
+
+        this.getChangedPointerNames = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getChangedPointerNames === 'function' ?
+                core.getChangedPointerNames(node) : [];
+        };
+
+        this.getSetDiff = function (node, setName) {
+            ensureNode(node, 'node');
+            ensureType(setName, 'setName', 'string');
+            if (typeof core.getSetDiff === 'function') {
+                return core.getSetDiff(node, setName);
+            }
+            return {
+                setName: setName,
+                status: 'unchanged',
+                entries: []
+            };
+        };
+
+        this.getChangedSetNames = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getChangedSetNames === 'function' ?
+                core.getChangedSetNames(node) : [];
+        };
+
+        this.getMetaDiff = function (node, family) {
+            ensureNode(node, 'node');
+            ensureType(family, 'family', 'string');
+            if (typeof core.getMetaDiff === 'function') {
+                return core.getMetaDiff(node, family);
+            }
+            return getEmptyPropDiff('meta', family);
+        };
+
+        this.getChangedMetaFamilies = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getChangedMetaFamilies === 'function' ?
+                core.getChangedMetaFamilies(node) : [];
+        };
+
+        this.getConflicts = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getConflicts === 'function' ? core.getConflicts(node) : [];
+        };
+
+        this.getConflictingNodePaths = function (node) {
+            ensureNode(node, 'node');
+            return typeof core.getConflictingNodePaths === 'function' ?
+                core.getConflictingNodePaths(node) : [];
+        };
+
+        this.loadConflictingNodes = function (node, callback) {
+            var error;
+            ensureType(callback, 'callback', 'function');
+            error = ensureNode(node, 'node', true);
+            if (error) {
+                callback(error);
+                return;
+            }
+            if (typeof core.loadConflictingNodes !== 'function') {
+                callback(null, []);
+                return;
+            }
+            core.loadConflictingNodes(node, callback);
+        };
+
+        this.getAllConflicts = function () {
+            return typeof core.getAllConflicts === 'function' ? core.getAllConflicts() : [];
+        };
+
+        this.getMergeCost = function () {
+            return typeof core.getMergeCost === 'function' ? core.getMergeCost() : null;
+        };
+
+        this.getConflictCascadePreview = function (conflictId, choice) {
+            ensureType(conflictId, 'conflictId', 'string');
+            ensureType(choice, 'choice', 'string');
+            if (typeof core.getConflictCascadePreview === 'function') {
+                return core.getConflictCascadePreview(conflictId, choice);
+            }
+            return {
+                allowed: false,
+                autoResolvedIds: [],
+                droppedOpsCount: 0,
+                droppedSummaries: []
+            };
+        };
+
+        this.resolveConflict = function (conflictId, choice, callback) {
+            var error;
+            ensureType(callback, 'callback', 'function');
+            error = ensureType(conflictId, 'conflictId', 'string', true);
+            error = error || ensureType(choice, 'choice', 'string', true);
+            if (error) {
+                callback(error);
+                return;
+            }
+            if (typeof core.resolveConflict !== 'function') {
+                callback(new CoreIllegalOperationError('AnnotateDiffMergeCore is not registered on Core.'));
+                return;
+            }
+            core.resolveConflict(conflictId, choice, callback);
+        };
+
+        this.unresolveConflict = function (conflictId, callback) {
+            var error;
+            ensureType(callback, 'callback', 'function');
+            error = ensureType(conflictId, 'conflictId', 'string', true);
+            if (error) {
+                callback(error);
+                return;
+            }
+            if (typeof core.unresolveConflict !== 'function') {
+                callback(new CoreIllegalOperationError('AnnotateDiffMergeCore is not registered on Core.'));
+                return;
+            }
+            core.unresolveConflict(conflictId, callback);
+        };
+
+        this.setMergePerspective = function (perspective, callback) {
+            var error;
+            ensureType(callback, 'callback', 'function');
+            error = ensureType(perspective, 'perspective', 'string', true);
+            if (error) {
+                callback(error);
+                return;
+            }
+            if (typeof core.setMergePerspective !== 'function') {
+                callback(new CoreIllegalOperationError('AnnotateDiffMergeCore is not registered on Core.'));
+                return;
+            }
+            core.setMergePerspective(perspective, callback);
+        };
+
+        this.finalizeMerge = function (callback) {
+            ensureType(callback, 'callback', 'function');
+            if (typeof core.finalizeMerge !== 'function') {
+                callback(new CoreIllegalOperationError('AnnotateDiffMergeCore is not registered on Core.'));
+                return;
+            }
+            core.finalizeMerge(callback);
+        };
+
         this.CONSTANTS = CONSTANTS;
     }
+
+    Core.registerAnnotateDiffMergeCore = function (LayerClass) {
+        RegisteredAnnotateDiffMergeCore = LayerClass || null;
+    };
 
     return Core;
 });
