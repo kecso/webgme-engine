@@ -538,6 +538,11 @@ define([
                     i,
                     p;
 
+                if (typeof core.isDiffMergeActive === 'function' && core.isDiffMergeActive()) {
+                    done(null);
+                    return;
+                }
+
                 for (i = 0; i < paths.length; i += 1) {
                     p = paths[i];
                     if (typeof p === 'string' && p !== ROOT_PATH && !nodesSoFar[p] && !seen[p]) {
