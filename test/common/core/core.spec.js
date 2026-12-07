@@ -129,7 +129,17 @@ describe('core', function () {
                 'isValidAspectMemberOf', 'moveAspectMetaTarget', 'movePointerMetaTarget',
                 'renameAttributeMeta', 'moveMember', 'getOwnValidPointerNames', 'getOwnValidSetNames',
                 'getValidAspectTargetPaths', 'getOwnValidAspectTargetPaths', 'isValidNewChild',
-                'getCommonBase', 'getCommonParent', 'createChild', 'CONSTANTS'
+                'getCommonBase', 'getCommonParent', 'createChild',
+                // Diff/merge annotation API (AnnotateDiffMergeCore hook; filled by mergme)
+                'isDiffMergeActive', 'getDiffMergeMode', 'getMergePerspective', 'getDiffMergeRootHash',
+                'closeDiffMergeSession', 'initDiffSession', 'initMergeSession', 'initDiffMergeSession',
+                'getDiffStatus', 'getDiffAttribution', 'getSubtreeDiffSummary', 'getMoveInfo',
+                'getAttributeDiff', 'getChangedAttributeNames', 'getRegistryDiff', 'getChangedRegistryNames',
+                'getPointerDiff', 'getChangedPointerNames', 'getSetDiff', 'getChangedSetNames',
+                'getMetaDiff', 'getChangedMetaFamilies', 'getConflicts', 'getConflictingNodePaths',
+                'loadConflictingNodes', 'getAllConflicts', 'getMergeCost', 'getConflictCascadePreview',
+                'resolveConflict', 'unresolveConflict', 'setMergePerspective', 'finalizeMerge',
+                'CONSTANTS'
             ];
 
         //console.log(_.difference(functions, Matches));

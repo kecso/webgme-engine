@@ -179,28 +179,49 @@ describe('UserProject', function () {
                 },
                 resolutions: [{conflictId: 'c0', choice: 'mine'}]
             },
+            // The commit time is part of the hash: freeze it so that the commit made
+            // by makeCommit and the objects built here differ only in `merge`.
+            realNow = Date.now,
+            frozen = realNow(),
+            withoutMerge,
+            withMerge;
+
+        function restoreNow() {
+            Date.now = realNow;
+        }
+
+        Date.now = function () {
+            return frozen;
+        };
+
+        try {
             withoutMerge = project.createCommitObject(
                 [importResult.commitHash],
                 importResult.rootHash,
                 null,
-                'plain'
-            ),
+                'merge commit'
+            );
             withMerge = project.createCommitObject(
                 [importResult.commitHash],
                 importResult.rootHash,
                 null,
-                'plain',
+                'merge commit',
                 mergeExt
             );
+        } catch (err) {
+            restoreNow();
+            throw err;
+        }
 
         expect(withMerge.merge).to.deep.equal(mergeExt);
         expect(withMerge._id).to.not.equal(withoutMerge._id);
 
         project.makeCommit(null, [importResult.commitHash], importResult.rootHash, {},
             'merge commit', mergeExt)
+            .finally(restoreNow)
             .then(function (result) {
                 expect(result.hash).to.equal(withMerge._id);
-                return project.loadObject(result.hash);
+                return Q.ninvoke(project, 'loadObject', result.hash);
             })
             .then(function (commitObj) {
                 expect(commitObj.merge).to.deep.equal(mergeExt);
